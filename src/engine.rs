@@ -343,8 +343,8 @@ impl Engine {
         let o = self.origin();
         Vector::new(
             (p[0] - f64::from(o[0])) as f32,
-            (p[1] - f64::from(o[1])) as f32,
-            (p[2] - f64::from(o[2])) as f32,
+                    (p[1] - f64::from(o[1])) as f32,
+                    (p[2] - f64::from(o[2])) as f32,
         )
     }
 
@@ -361,8 +361,8 @@ impl Engine {
         let o = self.origin();
         Vector::new(
             (c[0] - o[0]) as f32,
-            (c[1] - o[1]) as f32,
-            (c[2] - o[2]) as f32,
+                    (c[1] - o[1]) as f32,
+                    (c[2] - o[2]) as f32,
         )
     }
 
@@ -405,14 +405,14 @@ impl Engine {
             }
             let center = Vector::new((b[0] + b[3]) * 0.5 - 0.5, (b[1] + b[4]) * 0.5 - 0.5, (b[2] + b[5]) * 0.5 - 0.5) + off;
             let collider = ColliderBuilder::cuboid(half[0], half[1], half[2])
-                .translation(center)
-                .density(part.density)
-                .friction(part.friction)
-                .restitution(part.restitution)
-                .friction_combine_rule(CoefficientCombineRule::Min)
-                .restitution_combine_rule(CoefficientCombineRule::Max)
-                .sensor(part.ghost)
-                .build();
+            .translation(center)
+            .density(part.density)
+            .friction(part.friction)
+            .restitution(part.restitution)
+            .friction_combine_rule(CoefficientCombineRule::Min)
+            .restitution_combine_rule(CoefficientCombineRule::Max)
+            .sensor(part.ghost)
+            .build();
             colliders.push(world.insert_collider(collider, Some(handle)));
 
             let vol = (half[0] * 2.0) * (half[1] * 2.0) * (half[2] * 2.0);
@@ -443,11 +443,11 @@ impl Engine {
 
     fn new_dynamic(&mut self, pose: Pose) -> RigidBodyHandle {
         let mut rb = RigidBodyBuilder::dynamic()
-            .pose(pose)
-            .ccd_enabled(true)
-            .linear_damping(0.005)
-            .angular_damping(0.03)
-            .build();
+        .pose(pose)
+        .ccd_enabled(true)
+        .linear_damping(0.005)
+        .angular_damping(0.03)
+        .build();
         rb.activation_mut().normalized_linear_threshold = 0.06;
         rb.activation_mut().angular_threshold = 0.06;
         rb.activation_mut().time_until_sleep = 1.0;
@@ -461,8 +461,8 @@ impl Engine {
             // Round to a multiple of 16 so the origin is stable and tidy.
             self.origin = Some([
                 (pos[0].floor() as i32).div_euclid(16) * 16,
-                (pos[1].floor() as i32).div_euclid(16) * 16,
-                (pos[2].floor() as i32).div_euclid(16) * 16,
+                               (pos[1].floor() as i32).div_euclid(16) * 16,
+                               (pos[2].floor() as i32).div_euclid(16) * 16,
             ]);
         }
         let p = self.to_local(pos);
@@ -783,6 +783,14 @@ impl Engine {
         }
     }
 
+    /// Forgets the cached terrain of these cells, so the next tick re-reads them from the world. Use it for
+    /// cells whose blocks are being turned into a body / removed, so nothing collides with stale solids.
+    pub fn forget_cells(&mut self, cells: impl IntoIterator<Item = Cell>) {
+        for c in cells {
+            self.drop_cell(c);
+        }
+    }
+
     /// Re-reads one cell from the world and rebuilds its colliders if it changed.
     /// Returns true if an *existing* cell changed content.
     fn refresh_cell(&mut self, view: &mut dyn WorldView, cell: Cell) -> bool {
@@ -812,12 +820,12 @@ impl Engine {
             }
             let center = base + Vector::new((b[0] + b[3]) * 0.5, (b[1] + b[4]) * 0.5, (b[2] + b[5]) * 0.5);
             let collider = ColliderBuilder::cuboid(half.x, half.y, half.z)
-                .translation(center)
-                .friction(info.friction)
-                .restitution(info.restitution)
-                .friction_combine_rule(CoefficientCombineRule::Min)
-                .restitution_combine_rule(CoefficientCombineRule::Max)
-                .build();
+            .translation(center)
+            .friction(info.friction)
+            .restitution(info.restitution)
+            .friction_combine_rule(CoefficientCombineRule::Min)
+            .restitution_combine_rule(CoefficientCombineRule::Max)
+            .build();
             colliders.push(self.world.insert_collider(collider, Some(self.terrain)));
         }
         if info.fluid.is_some() {
@@ -856,15 +864,15 @@ impl Engine {
         // eviction below is far longer than the interval, so nothing is dropped early.
         let sleep_every = self.cfg.sleep_refresh_ticks.max(1);
         let handles: Vec<(RigidBodyHandle, Option<(Vector, Vector)>)> = self
-            .bodies
-            .iter()
-            .filter_map(|(id, b)| {
-                if self.world.bodies[b.handle].is_sleeping() && t.wrapping_add(*id) % sleep_every != 0 {
-                    return None;
-                }
-                Some((b.handle, self.body_aabb(b)))
-            })
-            .collect();
+        .bodies
+        .iter()
+        .filter_map(|(id, b)| {
+            if self.world.bodies[b.handle].is_sleeping() && t.wrapping_add(*id) % sleep_every != 0 {
+                return None;
+            }
+            Some((b.handle, self.body_aabb(b)))
+        })
+        .collect();
 
         for (h, aabb) in handles {
             let Some((min, max)) = aabb else { continue };
@@ -900,18 +908,18 @@ impl Engine {
         // Wake every body that touches a cell which changed under it.
         if !changed.is_empty() {
             let wake: Vec<RigidBodyHandle> = self
-                .bodies
-                .values()
-                .filter_map(|b| {
-                    let (min, max) = self.body_aabb(b)?;
-                    let touched = changed.iter().any(|c| {
-                        let lo = self.cell_to_local(*c) - Vector::splat(0.5);
-                        let hi = lo + Vector::splat(2.0);
-                        min.x <= hi.x && max.x >= lo.x && min.y <= hi.y && max.y >= lo.y && min.z <= hi.z && max.z >= lo.z
-                    });
-                    touched.then_some(b.handle)
-                })
-                .collect();
+            .bodies
+            .values()
+            .filter_map(|b| {
+                let (min, max) = self.body_aabb(b)?;
+                let touched = changed.iter().any(|c| {
+                    let lo = self.cell_to_local(*c) - Vector::splat(0.5);
+                    let hi = lo + Vector::splat(2.0);
+                    min.x <= hi.x && max.x >= lo.x && min.y <= hi.y && max.y >= lo.y && min.z <= hi.z && max.z >= lo.z
+                });
+                touched.then_some(b.handle)
+            })
+            .collect();
             for h in wake {
                 self.world.wake_up(h, true);
             }
@@ -1109,8 +1117,8 @@ impl Engine {
                     id,
                     pos: [
                         f64::from(pos.x) + f64::from(origin[0]),
-                        f64::from(pos.y) + f64::from(origin[1]),
-                        f64::from(pos.z) + f64::from(origin[2]),
+                             f64::from(pos.y) + f64::from(origin[1]),
+                             f64::from(pos.z) + f64::from(origin[2]),
                     ],
                     rot: [rot.x, rot.y, rot.z, rot.w],
                     asleep,
@@ -1155,7 +1163,7 @@ mod tests {
     struct Fake {
         cells: HashMap<Cell, u16>,
         default: Option<u16>,
-        loaded: Box<dyn Fn(Cell) -> bool>,
+            loaded: Box<dyn Fn(Cell) -> bool>,
     }
 
     impl Fake {

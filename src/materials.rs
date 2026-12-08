@@ -31,6 +31,20 @@ fn has(name: &str, needles: &[&str]) -> bool {
     needles.iter().any(|n| name.contains(n))
 }
 
+/// Wooden blocks: anything made of a wood type (planks, slabs, stairs, signs, buttons, trapdoors, ...),
+/// plus wooden workstations and containers.
+fn is_wood(name: &str) -> bool {
+    const TYPES: [&str; 12] = ["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "bamboo", "crimson", "warped"];
+    const OTHER: [&str; 15] = [
+        "log", "wood", "stem", "hyphae", "crafting_table", "bookshelf", "chest", "barrel", "note_block", "jukebox",
+        "loom", "lectern", "composter", "fletching", "ladder",
+    ];
+    let base = name.strip_prefix("stripped_").unwrap_or(name);
+    let typed = TYPES.iter().any(|t| base.starts_with(t)) && !has(base, &["nylium", "wart", "fungus"]);
+    (typed || has(name, &OTHER) || has(name, &["smithing", "cartography", "pumpkin", "melon", "cactus", "scaffolding"]))
+    && !has(name, &["stone", "brick"])
+}
+
 /// Returns the material for a block registry name (with or without the
 /// `minecraft:` prefix).
 #[must_use]
@@ -62,7 +76,7 @@ pub fn material_for(block_name: &str) -> Material {
         2_700.0
     } else if has(name, &["bedrock", "obsidian"]) {
         3_000.0
-    // --- very light --------------------------------------------------------
+        // --- very light --------------------------------------------------------
     } else if has(name, &["hay_block", "sponge", "wool", "carpet", "leaves", "shroomlight", "sculk"]) {
         150.0
     } else if has(name, &["powder_snow", "snow"]) && name != "snow_block" {
@@ -71,58 +85,49 @@ pub fn material_for(block_name: &str) -> Material {
         300.0
     } else if has(name, &["moss", "dried_kelp", "target", "beehive", "bee_nest", "honeycomb"]) {
         350.0
-    // --- ice -----------------------------------------------------------------
+        // --- ice -----------------------------------------------------------------
     } else if has(name, &["ice"]) {
         917.0
-    // --- glass ---------------------------------------------------------------
+        // --- glass ---------------------------------------------------------------
     } else if has(name, &["glass"]) {
         2_500.0
-    // --- wood family ---------------------------------------------------------
-    } else if has(
-        name,
-        &[
-            "planks", "log", "wood", "stem", "hyphae", "bamboo", "crafting_table", "bookshelf",
-            "chest", "barrel", "note_block", "jukebox", "loom", "lectern", "composter", "fletching",
-            "smithing", "cartography", "beehive", "pumpkin", "melon", "cactus", "door", "fence",
-            "stairs_oak", "slab_oak",
-        ],
-    ) && !has(name, &["stone", "brick"])
-    {
+        // --- wood family ---------------------------------------------------------
+    } else if is_wood(name) {
         700.0
-    // --- loose ground --------------------------------------------------------
+        // --- loose ground --------------------------------------------------------
     } else if has(name, &["dirt", "grass_block", "podzol", "mycelium", "mud", "farmland", "path", "clay", "gravel", "sand", "soul_soil", "nylium", "rooted"])
         && !has(name, &["sandstone", "brick"])
-    {
-        1_600.0
-    // --- stone and the rest ----------------------------------------------------
-    } else if has(name, &["netherrack"]) {
-        1_500.0
-    } else if has(name, &["tnt"]) {
-        1_000.0
-    } else if has(name, &["glowstone", "sea_lantern", "magma"]) {
-        1_300.0
-    } else if has(name, &["bone"]) {
-        1_900.0
-    } else if has(name, &["concrete", "terracotta", "brick", "sandstone", "end_stone", "prismarine", "purpur", "quartz"]) {
-        2_200.0
-    } else {
-        // stone, cobblestone, granite, diorite, andesite, deepslate, tuff, ...
-        2_600.0
-    };
+        {
+            1_600.0
+            // --- stone and the rest ----------------------------------------------------
+        } else if has(name, &["netherrack"]) {
+            1_500.0
+        } else if has(name, &["tnt"]) {
+            1_000.0
+        } else if has(name, &["glowstone", "sea_lantern", "magma"]) {
+            1_300.0
+        } else if has(name, &["bone"]) {
+            1_900.0
+        } else if has(name, &["concrete", "terracotta", "brick", "sandstone", "end_stone", "prismarine", "purpur", "quartz"]) {
+            2_200.0
+        } else {
+            // stone, cobblestone, granite, diorite, andesite, deepslate, tuff, ...
+            2_600.0
+        };
 
-    let restitution = if has(name, &["dirt", "grass_block", "mud", "sand", "gravel", "clay", "snow", "podzol", "farmland"]) {
-        0.05
-    } else if has(name, &["wool", "hay", "leaves", "carpet", "sponge", "moss"]) {
-        0.12
-    } else if has(name, &["planks", "log", "wood"]) {
-        0.3
-    } else if has(name, &["glass", "ice"]) {
-        0.25
-    } else {
-        0.2
-    };
+        let restitution = if has(name, &["dirt", "grass_block", "mud", "sand", "gravel", "clay", "snow", "podzol", "farmland"]) {
+            0.05
+        } else if has(name, &["wool", "hay", "leaves", "carpet", "sponge", "moss"]) {
+            0.12
+        } else if has(name, &["planks", "log", "wood"]) {
+            0.3
+        } else if has(name, &["glass", "ice"]) {
+            0.25
+        } else {
+            0.2
+        };
 
-    Material { density, restitution }
+        Material { density, restitution }
 }
 
 #[cfg(test)]
@@ -139,11 +144,11 @@ mod tests {
     #[test]
     fn densities_are_sane() {
         // Things that must float in water (1000):
-        for n in ["minecraft:oak_planks", "minecraft:hay_block", "minecraft:ice", "minecraft:oak_log"] {
+        for n in ["minecraft:oak_planks", "minecraft:hay_block", "minecraft:ice", "minecraft:oak_log", "minecraft:oak_slab", "minecraft:spruce_stairs", "minecraft:birch_sign", "minecraft:cherry_button"] {
             assert!(material_for(n).density < WATER_DENSITY, "{n} should float");
         }
         // Things that must sink:
-        for n in ["minecraft:stone", "minecraft:dirt", "minecraft:iron_block", "minecraft:gold_block", "minecraft:glass", "minecraft:sandstone"] {
+        for n in ["minecraft:stone", "minecraft:dirt", "minecraft:iron_block", "minecraft:gold_block", "minecraft:glass", "minecraft:sandstone", "minecraft:stone_slab", "minecraft:warped_nylium"] {
             assert!(material_for(n).density > WATER_DENSITY, "{n} should sink");
         }
         assert!(material_for("minecraft:slime_block").restitution > 0.8);

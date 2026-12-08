@@ -86,8 +86,8 @@ fn container_value(inv: &[u8]) -> Option<Vec<u8>> {
         put_varint(&mut out, registry_ids::item_id(&st.key)?);
         put_varint(&mut out, st.count);
         let comps: Vec<(u32, &Vec<u8>)> = st.components.iter()
-            .filter_map(|(c, v)| Some((*c as u32, v)))
-            .collect();
+        .filter_map(|(c, v)| Some((*c as u32, v)))
+        .collect();
         put_varint(&mut out, comps.len() as u32);
         put_varint(&mut out, 0);
         for (id, v) in comps { put_varint(&mut out, id); out.extend_from_slice(v); }
@@ -99,8 +99,8 @@ fn container_value(inv: &[u8]) -> Option<Vec<u8>> {
 fn with_item_meta(contents: Vec<u8>, stack: &ItemStack, state: u16) -> Vec<u8> {
     if !world::block_state_to_info(state).is_some_and(|i| matches!(interaction(&i.name), Some(Interaction::Storage(..)))) { return contents; }
     let comps: Vec<(DataComponent, Vec<u8>)> = stack.get_components().into_iter()
-        .filter(|c| !["container", "block-entity-data", "custom-data", "enchantment-glint-override"].iter().any(|n| is_comp(c.component, n)))
-        .map(|c| (c.component, c.value)).collect();
+    .filter(|c| !["container", "block-entity-data", "custom-data", "enchantment-glint-override"].iter().any(|n| is_comp(c.component, n)))
+    .map(|c| (c.component, c.value)).collect();
     if comps.is_empty() { return contents; }
     join_meta(contents, Some(encode_meta(&stack.get_registry_key(), &comps)))
 }
@@ -272,10 +272,10 @@ pub(super) fn oriented_state(default: u16, o: &Orient) -> u16 {
         }
     } else if has("facing") {
         let d = if n.ends_with("stairs") || n.ends_with("fence_gate") || n.ends_with("door") { h }
-            else if n.ends_with("anvil") { [-h[2], 0, h[0]] }
-            else if n == "hopper" { let d = neg(o.normal); if d == [0, 1, 0] { [0, -1, 0] } else { d } }
-            else if VERTICAL_FACING.contains(&n) { neg(axis_dir(o.look, false)) }
-            else { neg(h) };
+        else if n.ends_with("anvil") { [-h[2], 0, h[0]] }
+        else if n == "hopper" { let d = neg(o.normal); if d == [0, 1, 0] { [0, -1, 0] } else { d } }
+        else if VERTICAL_FACING.contains(&n) { neg(axis_dir(o.look, false)) }
+        else { neg(h) };
         want.push(("facing", dir_name(d).to_string()));
     }
     if has("axis") {
@@ -293,8 +293,8 @@ pub(super) fn oriented_state(default: u16, o: &Orient) -> u16 {
 
     // The states of one block are consecutive ids, so search outwards from the default one.
     let target: Vec<(String, String)> = base.properties.iter()
-        .map(|(k, v)| (k.clone(), want.iter().rev().find(|w| w.0 == k.as_str()).map_or_else(|| v.clone(), |w| w.1.clone())))
-        .collect();
+    .map(|(k, v)| (k.clone(), want.iter().rev().find(|w| w.0 == k.as_str()).map_or_else(|| v.clone(), |w| w.1.clone())))
+    .collect();
     if target == base.properties { return default; }
     let mut alive = [true, true];
     for step in 1..=4096i32 {
@@ -344,7 +344,7 @@ fn handle_collider_click(player: &pumpkin_plugin_api::Player, id: i32, action: &
             // re-casting a ray on the server, which can miss at block edges and then silently does nothing.
             let now = now_tick();
             let opened = !is_sneaking(player) && cart_part_by_collider(id)
-                .is_some_and(|(cart, cell)| cart_try_open(player, &CartHit { cart, cell, normal: [0, 0, 0], is_cart: false, frac_y: 0.5 }, now));
+            .is_some_and(|(cart, cell)| cart_try_open(player, &CartHit { cart, cell, normal: [0, 0, 0], is_cart: false, frac_y: 0.5 }, now));
             if !opened { cart_use(player, None); }
         }
         true
@@ -605,9 +605,9 @@ pub(super) fn apply_grabs(server: &Server) {
             let pl = players.iter().find(|p| p.as_entity().get_id() == pid);
             let alive = pl.filter(|p| {
                 now.saturating_sub(g.last) <= GRAB_TIMEOUT_TICKS
-                    && p.get_world().get_name() == g.world
-                    && p.get_item_in_hand(Hand::Right).is_none()
-                    && st.sneaking.contains(&pid)
+                && p.get_world().get_name() == g.world
+                && p.get_item_in_hand(Hand::Right).is_none()
+                && st.sneaking.contains(&pid)
             });
             let ok = alive.is_some_and(|p| {
                 let e = p.as_entity();
@@ -911,8 +911,8 @@ fn explode_at(world: &World, wname: &str, at: (f64, f64, f64), power: f64) {
             let (lo, hi) = e.body_bounds(id)?;
             let (pos, rot, _) = e.body_state(id)?;
             let inside = at.0 > lo[0] - reach && at.0 < hi[0] + reach
-                && at.1 > lo[1] - reach && at.1 < hi[1] + reach
-                && at.2 > lo[2] - reach && at.2 < hi[2] + reach;
+            && at.1 > lo[1] - reach && at.1 < hi[1] + reach
+            && at.2 > lo[2] - reach && at.2 < hi[2] + reach;
             if !inside { return None; }
             Some((id, pos, rot, st.bodies.get(&(wname.to_string(), id))?.clone()))
         }).collect()
@@ -1006,11 +1006,11 @@ fn place_part(world: &World, wname: &str, _clicked_body: BodyId, player: &pumpki
     let state = block.default_state_id;
     // An item that carries block entity data (e.g. a chest broken out of a physics body) keeps it.
     let held_nbt: Option<Vec<u8>> = stack
-        .get_components()
-        .into_iter()
-        .find(|c| is_comp(c.component, BLOCK_ENTITY_DATA))
-        .and_then(|c| c.value.split_first().map(|(_, rest)| rest.to_vec()))
-        .filter(|v| !v.is_empty());
+    .get_components()
+    .into_iter()
+    .find(|c| is_comp(c.component, BLOCK_ENTITY_DATA))
+    .and_then(|c| c.value.split_first().map(|(_, rest)| rest.to_vec()))
+    .filter(|v| !v.is_empty());
     let held_contents = with_item_meta(held_inv(&stack), &stack, state);
     // The saved contents are authoritative; the item's block-entity Items would go stale once edited.
     let held_nbt = if held_contents.is_empty() { held_nbt } else { None };
@@ -1033,8 +1033,8 @@ fn place_part(world: &World, wname: &str, _clicked_body: BodyId, player: &pumpki
     let hl = to_local(brot, [w[0] as f32, w[1] as f32, w[2] as f32]);
     let state = oriented_state(state, &Orient {
         look: to_local(brot, dir),
-        normal: hit.normal_local,
-        frac_y: (hl[1] - base[1] as f32 + 0.5).clamp(0.0, 1.0),
+                               normal: hit.normal_local,
+                               frac_y: (hl[1] - base[1] as f32 + 0.5).clamp(0.0, 1.0),
     });
 
     let mut view = View::new(world);
@@ -1171,9 +1171,9 @@ fn rail_heading(world: &World, pos: [f64; 3]) -> Option<f32> {
     let (_, shape) = st.properties.iter().find(|(k, _)| k == "shape")?;
     Some(match shape.as_str() {
         "east_west" | "ascending_east" | "ascending_west" => -FRAC_PI_2,
-        "south_east" | "north_west" => -FRAC_PI_4,
-        "north_east" | "south_west" => FRAC_PI_4,
-        _ => 0.0,
+         "south_east" | "north_west" => -FRAC_PI_4,
+         "north_east" | "south_west" => FRAC_PI_4,
+         _ => 0.0,
     })
 }
 
@@ -1262,7 +1262,7 @@ fn cart_item(blocks: &[u8]) -> ItemStack {
 fn item_blocks(stack: &ItemStack) -> Option<Vec<u8>> {
     let comps = stack.get_components();
     comps.iter().find(|c| is_comp(c.component, "custom-data")).and_then(|c| custom_data_get(CART_KEY.as_bytes(), &c.value))
-        .or_else(|| comps.iter().find(|c| is_comp(c.component, "entity-data")).and_then(|c| custom_data_get(CART_KEY.as_bytes(), &c.value)))
+    .or_else(|| comps.iter().find(|c| is_comp(c.component, "entity-data")).and_then(|c| custom_data_get(CART_KEY.as_bytes(), &c.value)))
 }
 
 // --- building, saving, registering -----------------------------------------
@@ -1301,15 +1301,15 @@ fn register_cart(world: &World, ent: Entity, blocks: &[CartBlock]) -> Option<Rc<
     let pos = [p.0, p.1, p.2];
     // A saved cart keeps its heading (older saves only have a quarter turn); a new one starts aligned with the rail it sits on.
     let saved = ent.get_int(TAG_NS, CART_YAW_KEY).map(|v| (v as f32 / 100.0).to_radians())
-        .or_else(|| ent.get_int(TAG_NS, CART_QUARTER_KEY).map(|v| -((v & 3) as f32) * std::f32::consts::FRAC_PI_2));
+    .or_else(|| ent.get_int(TAG_NS, CART_QUARTER_KEY).map(|v| -((v & 3) as f32) * std::f32::consts::FRAC_PI_2));
     let yaw = wrap_pi(saved.unwrap_or_else(|| rail_yaw(world, pos)));
     if saved.is_none() { ent.set_int(TAG_NS, CART_YAW_KEY, (yaw.to_degrees() * 100.0).round() as i32); }
     let rot = yaw_rot(yaw);
     let parts = build_parts(world, pos, rot, blocks, 0);
     let cart = Rc::new(Cart {
         id, world: world.get_name(), ent, next: StdCell::new(blocks.len() as u32),
-        vis: Rc::new(BodyVis::new(parts, rot)), last: StdCell::new(pos), pos: StdCell::new(pos),
-        yaw: StdCell::new(yaw), applied: StdCell::new(yaw), saved_yaw: StdCell::new(yaw), href: StdCell::new([p.0, p.2]), rot: StdCell::new(rot), strikes: StdCell::new(0),
+                       vis: Rc::new(BodyVis::new(parts, rot)), last: StdCell::new(pos), pos: StdCell::new(pos),
+                       yaw: StdCell::new(yaw), applied: StdCell::new(yaw), saved_yaw: StdCell::new(yaw), href: StdCell::new([p.0, p.2]), rot: StdCell::new(rot), strikes: StdCell::new(0),
     });
     STATE.with(|s| { s.borrow_mut().carts.insert(id, cart.clone()); });
     save_cart(&cart);
@@ -1390,7 +1390,7 @@ fn give_cart_item(server: &Server, c: &Cart, at: [f64; 3], prefer: Option<i32>) 
 /// first (cheap), then fall back to scanning the whole world.
 fn find_entity(world: &World, anchor: &Entity, id: i32) -> Option<Entity> {
     anchor.get_nearby_entities(8.0, 8.0, 8.0).into_iter().find(|e| e.get_id() as i32 == id)
-        .or_else(|| world.get_entities().into_iter().find(|e| e.get_id() as i32 == id))
+    .or_else(|| world.get_entities().into_iter().find(|e| e.get_id() as i32 == id))
 }
 
 /// Writes every open chest's contents (and each cart's blocks) into the saved data. Used on unload and
@@ -1623,11 +1623,11 @@ fn place_on_cart(player: &pumpkin_plugin_api::Player, cart: &Rc<Cart>, target: [
     }
     // An item that carries block entity data (a chest broken out of a build) keeps it.
     let held_nbt: Option<Vec<u8>> = stack
-        .get_components()
-        .into_iter()
-        .find(|c| is_comp(c.component, BLOCK_ENTITY_DATA))
-        .and_then(|c| c.value.split_first().map(|(_, rest)| rest.to_vec()))
-        .filter(|v| !v.is_empty());
+    .get_components()
+    .into_iter()
+    .find(|c| is_comp(c.component, BLOCK_ENTITY_DATA))
+    .and_then(|c| c.value.split_first().map(|(_, rest)| rest.to_vec()))
+    .filter(|v| !v.is_empty());
     let held_contents = with_item_meta(held_inv(&stack), &stack, state);
     // The saved contents are authoritative; the item's block-entity Items would go stale once edited.
     let held_nbt = if held_contents.is_empty() { held_nbt } else { None };
@@ -1759,7 +1759,6 @@ pub(super) fn process_cart_breaks(server: &Server) {
 
 /// Blocks that are no longer connected (face to face) to the cart fall off and become normal physics bodies.
 fn drop_loose_blocks(world: &World, cart: &Rc<Cart>) {
-    const DIRS: [[i32; 3]; 6] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
     let loose: Vec<PartVis> = {
         let Ok(mut parts) = cart.vis.parts.try_borrow_mut() else { return };
         let cells: HashSet<[i32; 3]> = parts.iter().map(|p| p.offset).collect();
@@ -1888,7 +1887,7 @@ fn is_tree(world: &World, start: Cell, log_name: &str) -> Option<(Vec<Cell>, Str
             if nm == leaf_name { leaves.insert(n); continue; }
             if face && ["planks", "stairs", "slab", "door", "glass", "brick", "fence", "wall", "sign", "ladder", "torch", "chest", "table", "bed", "carpet", "wool", "concrete", "stone"]
                 .iter().any(|k| nm.contains(k)) { return None; }
-            if nm == log_name && seen.insert(n) { queue.push_back(n); }
+                if nm == log_name && seen.insert(n) { queue.push_back(n); }
         } } }
     }
     // The trunk must stand on natural ground, not on a built floor.
@@ -1936,7 +1935,6 @@ pub(super) fn process_tree_falls(server: &Server) {
 
         let budget = cfg().tree_max_blocks.min(MAX_PARTS.saturating_sub(total_parts()));
         if budget < 4 { continue; }
-        const DIRS: [[i32; 3]; 6] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
         // Face-connected from the broken log through the logs above it; leaves touching them are collected on the way.
         let mut order: Vec<(Cell, u16)> = Vec::new();
         let mut seen: HashSet<Cell> = HashSet::from([start]);
@@ -1964,12 +1962,8 @@ pub(super) fn process_tree_falls(server: &Server) {
         }
         if order.len() < 2 { continue; }
 
-        let nbts: Vec<Option<Vec<u8>>> = order.iter().map(|_| None).collect();
-        let Ok(bid) = spawn_body_rotated(&world, &order, start, None, None, &nbts) else { continue };
-        let flags = BlockFlags::NOTIFY_LISTENERS | BlockFlags::NOTIFY_NEIGHBORS | BlockFlags::SKIP_DROPS | BlockFlags::SKIP_BLOCK_ENTITY_REPLACED_CALLBACK;
-        for (c, _) in &order {
-            world.set_block_by_name(BlockPos { x: c[0], y: c[1], z: c[2] }, "minecraft:air", flags);
-        }
+        let Ok(bid) = spawn_body_rotated(&world, &order, start, None, None, &[]) else { continue };
+        clear_blocks(&world, order.iter().map(|(c, _)| *c));
 
         // Topple: push the highest log sideways in a random horizontal direction. The push grows with the
         // tree's mass, so heavy trees fall over as reliably as small ones.

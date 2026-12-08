@@ -67,6 +67,8 @@ use visuals::*;
 const PERM_USE: &str = "physics:use";
 const PERM_ADMIN: &str = "physics:admin";
 const MAX_ASSEMBLE: usize = 100;
+/// The six face-neighbour directions.
+const DIRS: [[i32; 3]; 6] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 const MAX_PARTS: usize = 400;
 const REACH: f32 = 6.5;
 /// Survival/creative melee reach used when punching a physics block.
@@ -154,7 +156,7 @@ struct Punch {
 thread_local! {
     static STATE: RefCell<State> = RefCell::new(State {
         engines: HashMap::new(), bodies: HashMap::new(), waiting: HashMap::new(), ticks: 0, last_scan: 0, scan_again: false, chunks_dirty: false, player_chunks: Vec::new(), last_action: HashMap::new(),
-        punches: HashMap::new(), grabs: HashMap::new(), sneaking: HashSet::new(), carts: HashMap::new(), cart_punches: HashMap::new(),
+                                                punches: HashMap::new(), grabs: HashMap::new(), sneaking: HashSet::new(), carts: HashMap::new(), cart_punches: HashMap::new(),
     });
 }
 
@@ -230,7 +232,7 @@ impl WorldView for View<'_> {
         let waterlogged = s.properties.iter().any(|(k, v)| k == "waterlogged" && v == "true");
         let level = s.properties.iter().find(|(k, _)| k == "level").and_then(|(_, v)| v.parse().ok()).unwrap_or(0u8);
         let fluid = if s.block_name.ends_with(":water") || waterlogged { Some(Fluid::Water) }
-            else if s.block_name.ends_with(":lava") { Some(Fluid::Lava) } else { None };
+        else if s.block_name.ends_with(":lava") { Some(Fluid::Lava) } else { None };
         let (boxes, outline) = if s.is_liquid { (Vec::new(), Vec::new()) } else { (bx(&s.collision_shapes), bx(&s.outline_shapes)) };
         StateInfo {
             boxes, outline, fluid, fluid_level: level,
@@ -246,8 +248,8 @@ fn is_leaves_state(state: u16) -> bool {
 
 fn part_for(info: &StateInfo, offset: [i32; 3]) -> Part {
     let boxes = if !info.boxes.is_empty() { info.boxes.clone() }
-        else if !info.outline.is_empty() { info.outline.clone() }
-        else { vec![[0.0, 0.0, 0.0, 1.0, 1.0, 1.0]] };
+    else if !info.outline.is_empty() { info.outline.clone() }
+    else { vec![[0.0, 0.0, 0.0, 1.0, 1.0, 1.0]] };
     Part { offset, boxes, density: info.density, friction: info.friction, restitution: info.restitution, ghost: false }
 }
 
@@ -262,8 +264,8 @@ fn is_full_block(info: &StateInfo, state: u16) -> bool {
         return false;
     }
     let volume: f32 = info.boxes.iter()
-        .map(|b| (b[3] - b[0]).max(0.0) * (b[4] - b[1]).max(0.0) * (b[5] - b[2]).max(0.0))
-        .sum();
+    .map(|b| (b[3] - b[0]).max(0.0) * (b[4] - b[1]).max(0.0) * (b[5] - b[2]).max(0.0))
+    .sum();
     let top = info.boxes.iter().map(|b| b[4]).fold(0.0f32, f32::max);
     volume >= 0.5 - EPS || top >= 1.0 - EPS
 }
@@ -430,6 +432,9 @@ fn spawn_body_rotated(world: &World, blocks: &[(Cell, u16)], anchor: Cell, spawn
         let mut st = s.borrow_mut();
         let eng = st.engines.get_mut(&wname).expect("engine");
         let id = eng.spawn(&BodySpec { parts: specs }, center);
+        // These blocks are about to be removed from the world: forget their cached terrain colliders so the
+        // body is not spawned inside stale solid cells (that shoves it away at huge speed).
+        eng.forget_cells(blocks.iter().map(|(c, _)| *c));
         if let Some(r) = rot { eng.set_rotation(id, r); }
         for p in &vis_parts {
             write_static(p, id);
@@ -440,6 +445,14 @@ fn spawn_body_rotated(world: &World, blocks: &[(Cell, u16)], anchor: Cell, spawn
     });
     save_body(id, &vis, Some((center, rq)), true);
     Ok(id)
+}
+
+/// Removes blocks without drops or container spill: their contents now live in the physics body.
+fn clear_blocks(world: &World, cells: impl IntoIterator<Item = Cell>) {
+    let flags = BlockFlags::NOTIFY_LISTENERS | BlockFlags::NOTIFY_NEIGHBORS | BlockFlags::SKIP_DROPS | BlockFlags::SKIP_BLOCK_ENTITY_REPLACED_CALLBACK;
+    for c in cells {
+        world.set_block_by_name(BlockPos { x: c[0], y: c[1], z: c[2] }, "minecraft:air", flags);
+    }
 }
 
 fn total_parts() -> usize {
@@ -464,11 +477,10 @@ struct DeleteCmd;
 impl CommandHandler for DeleteCmd {
     fn handle(&self, sender: CommandSender, server: Server, _a: ConsumedArgs) -> Result<i32, CommandError> {
         if !is_admin(&sender, &server) { return Err(CommandError::PermissionDenied); }
-        let (bodies, _) = STATE.with(|s| {
+        let bodies: Vec<Rc<BodyVis>> = STATE.with(|s| {
             let mut st = s.borrow_mut();
             for e in st.engines.values_mut() { e.clear(); }
-            let b: Vec<Rc<BodyVis>> = st.bodies.drain().map(|(_, v)| v).collect();
-            (b, ())
+            st.bodies.drain().map(|(_, v)| v).collect()
         });
         let mut n = 0;
         for b in bodies {
@@ -552,7 +564,7 @@ impl CommandHandler for AssembleCmd {
             if order.len() > MAX_ASSEMBLE {
                 return Err(fail("More than 100 connected blocks, nothing was assembled"));
             }
-            for d in [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] {
+            for d in DIRS {
                 let n = [c[0] + d[0], c[1] + d[1], c[2] + d[2]];
                 if seen.insert(n) { queue.push_back(n); }
             }
@@ -581,11 +593,7 @@ impl CommandHandler for AssembleCmd {
                 }
             }
         });
-        // Remove without drops / container-spill: the contents now live in the physics block.
-        let flags = BlockFlags::NOTIFY_LISTENERS | BlockFlags::NOTIFY_NEIGHBORS | BlockFlags::SKIP_DROPS | BlockFlags::SKIP_BLOCK_ENTITY_REPLACED_CALLBACK;
-        for (c, _) in &order {
-            world.set_block_by_name(BlockPos { x: c[0], y: c[1], z: c[2] }, "minecraft:air", flags);
-        }
+        clear_blocks(&world, order.iter().map(|(c, _)| *c));
         sender.send_message(TextComponent::text(&format!("Assembled {} block(s)", order.len())));
         Ok(order.len() as i32)
     }
@@ -611,17 +619,17 @@ impl Plugin for Physics {
         config::load(&ctx.get_data_folder());
         ctx.register_permission(&Permission {
             node: PERM_USE.into(), description: "Use /physics assemble".into(),
-            default: PermissionDefault::Allow, children: vec![],
+                                default: PermissionDefault::Allow, children: vec![],
         })?;
         ctx.register_permission(&Permission {
             node: PERM_ADMIN.into(), description: "Use /physics delete".into(),
-            default: PermissionDefault::Op(PermissionLevel::Two), children: vec![],
+                                default: PermissionDefault::Op(PermissionLevel::Two), children: vec![],
         })?;
         use pumpkin_plugin_api::command::CommandNode;
         let cmd = Command::new(&["physics".to_string()], "Blocks with real physics")
-            .then(CommandNode::literal("delete").execute(DeleteCmd))
-            .then(CommandNode::literal("assemble").execute(AssembleCmd))
-            .then(CommandNode::literal("profile").execute(ProfileCmd));
+        .then(CommandNode::literal("delete").execute(DeleteCmd))
+        .then(CommandNode::literal("assemble").execute(AssembleCmd))
+        .then(CommandNode::literal("profile").execute(ProfileCmd));
         ctx.register_command(cmd, PERM_USE);
         // Only handlers that cancel or change their event are registered as blocking (the server waits for
         // them, usually while holding its own locks, and they call back into the server). Handlers that just
